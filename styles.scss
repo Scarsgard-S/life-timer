@@ -1,0 +1,99 @@
+// ==========================================================================
+// VARIABLES & SETTINGS
+// ==========================================================================
+$color-bg: #0a0b10;          // Глубокий темный (фон)
+$color-surface: #161b22;     // Цвет карточек (как в GitHub)
+$color-text-main: #e6edf3;   // Основной текст
+$color-text-muted: #8b949e;  // Приглушенный текст
+$color-accent: #238636;      // "Зеленый Гита" - твоя продуктивность
+$color-danger: #f85149;      // Цвет "Жучка" - тревога и дедлайн
+
+$font-main: 'Inter', -apple-system, sans-serif;
+$font-numeric: 'JetBrains Mono', 'Roboto Mono', monospace; // Для таймера важна моноширинность
+
+// ==========================================================================
+// BASE STYLES
+// ==========================================================================
+body {
+    background-color: $color-bg;
+    color: $color-text-main;
+    font-family: $font-main;
+    display: flex;
+    justify-content: right;
+    align-items: center;
+    min-height: 100vh;
+    margin: 0;
+}
+
+// ==========================================================================
+// COMPONENT: DISH-TIMER (THE BEETLE)
+// ==========================================================================
+.dish-timer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    padding: 40px;
+    max-width: 900px;
+    justify-content: center;
+
+    // Сетка карточек
+    &__stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 1.5rem;
+        width: 100%;
+    }
+
+    // Отдельная карточка показателя
+    .stat-card {
+        background: $color-surface;
+        border: 1px solid rgba($color-text-muted, 0.2);
+        border-radius: 12px;
+        padding: 20px;
+        text-align: center;
+        transition: transform 0.3s ease, border-color 0.3s ease;
+
+        &:hover {
+            border-color: $color-accent;
+            transform: translateY(-5px);
+        }
+
+        &__value {
+            display: block;
+            font-family: $font-numeric;
+            font-size: 2.5rem;
+            font-weight: 700;
+            line-height: 1;
+            margin-bottom: 8px;
+            color: $color-text-main;
+
+            // Чтобы цифры не прыгали при смене
+            font-variant-numeric: tabular-nums;
+        }
+
+        &__label {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: $color-text-muted;
+            font-weight: 600;
+        }
+
+        // Модификатор для главного "Жучка" (секунд или дней)
+        &--highlight {
+            border-bottom: 3px solid $color-danger;
+            
+            .stat-card__value {
+                color: $color-danger;
+            }
+        }
+        
+        &--accent {
+            border-bottom: 3px solid $color-accent;
+            
+            .stat-card__value {
+                color: $color-accent;
+            }
+        }
+    }
+}
