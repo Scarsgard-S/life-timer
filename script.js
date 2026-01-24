@@ -125,45 +125,62 @@ class StorageManager {
 }
 
 /* =========================================
-   4. TIMER ENGINE (Smooth & Accurate)
+   4. TIMER ENGINE (Persistent & Robust)
    ========================================= */
 class TimerEngine {
     constructor(onTick, onComplete) {
+        this.STORAGE_KEY = 'cleandish_timer_state_v1';
         this.state = {
             schemeKey: '4hours',
             mode: 'work',
             timeLeft: 0,
             cycle: 1,
             isRunning: false,
-            autoStart: false
+            autoStart: false,
+            targetEndTime: null // Новое поле: когда таймер должен закончиться
         };
         this.intervalId = null;
         this.onTick = onTick;
         this.onComplete = onComplete;
-        this.lastTime = 0;
+
+        // Пытаемся восстановить состояние при загрузке
+        this._restoreState();
+    }
+
+    // Сохранение состояния в браузер
+    _persist() {
+        localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.state));
     }
 
     setScheme(key) {
         if (!CONFIG.schemes[key]) return;
         this.state.schemeKey = key;
-        this.reset();
+        this.reset(); // Сброс сохраняет новое состояние
     }
 
     toggleAutoStart(isEnable) {
         this.state.autoStart = isEnable;
+        this._persist();
     }
 
     start() {
         if (this.state.isRunning) return;
+
         this.state.isRunning = true;
-        this.lastTime = Date.now();
-        // ЗАПУСКАЕМ ЧАЩЕ (100мс), чтобы ловить секунду точно в момент её начала
-        this.intervalId = setInterval(() => this._tick(), 100);
+
+        // Если это старт с паузы или сначала - вычисляем целевое время
+        // Текущее время + сколько секунд осталось * 1000
+        this.state.targetEndTime = Date.now() + (this.state.timeLeft * 1000);
+
+        this._persist();
+        this._startInterval();
         this.onTick(this.state);
     }
 
     pause() {
         this.state.isRunning = false;
+        this.state.targetEndTime = null; // Сбрасываем цель, храним только остаток
+        this._persist();
         clearInterval(this.intervalId);
         this.onTick(this.state);
     }
@@ -173,46 +190,86 @@ class TimerEngine {
         this.state.cycle = 1;
         this.state.mode = 'work';
         this._initTimeForMode();
+        this._persist();
         this.onTick(this.state);
+    }
+
+    _startInterval() {
+        clearInterval(this.intervalId);
+        // Тикаем чаще для плавности UI
+        this.intervalId = setInterval(() => this._tick(), 200);
+    }
+
+    _restoreState() {
+        const savedRaw = localStorage.getItem(this.STORAGE_KEY);
+        if (savedRaw) {
+            try {
+                const saved = JSON.parse(savedRaw);
+                // Восстанавливаем поля
+                this.state = { ...this.state, ...saved };
+
+                // Если таймер был запущен, проверяем, сколько времени прошло
+                if (this.state.isRunning && this.state.targetEndTime) {
+                    const now = Date.now();
+                    const deltaSeconds = Math.ceil((this.state.targetEndTime - now) / 1000);
+
+                    if (deltaSeconds > 0) {
+                        // Таймер все еще идет
+                        this.state.timeLeft = deltaSeconds;
+                        this._startInterval();
+                    } else {
+                        // Таймер истек, пока браузер был закрыт
+                        this.state.timeLeft = 0;
+                        this.state.isRunning = false;
+                        this.state.targetEndTime = null;
+                        // Можно автоматически завершить цикл, но лучше дать пользователю нажать кнопку,
+                        // чтобы он увидел, что произошло. Пока просто покажем 00:00
+                        this._handleCycleComplete();
+                        return;
+                    }
+                }
+            } catch (e) {
+                console.error('Ошибка восстановления таймера', e);
+            }
+        } else {
+            // Если сохранений нет, инициализируем дефолт
+            this._initTimeForMode();
+        }
     }
 
     _initTimeForMode() {
         const scheme = CONFIG.schemes[this.state.schemeKey];
         const minutes = this.state.mode === 'work' ? scheme.work : scheme.break;
-        this.state.timeLeft = Math.floor(minutes * 60); // Убедимся, что целое число
+        this.state.timeLeft = Math.floor(minutes * 60);
     }
 
     _tick() {
+        if (!this.state.isRunning || !this.state.targetEndTime) return;
+
         const now = Date.now();
-        const delta = now - this.lastTime;
+        // Математика: Цель - Сейчас = Остаток
+        const secondsLeft = Math.ceil((this.state.targetEndTime - now) / 1000);
 
-        // Если прошла 1 секунда (1000мс) или больше
-        if (delta >= 1000) {
-            // Вычисляем, сколько полных секунд прошло (чтобы компенсировать лаги)
-            const secondsPassed = Math.floor(delta / 1000);
+        if (secondsLeft !== this.state.timeLeft) {
+            this.state.timeLeft = secondsLeft;
 
-            if (this.state.timeLeft > 0) {
-                this.state.timeLeft -= secondsPassed;
+            // Защита от лишних перерисовок и отрицательных чисел
+            if (this.state.timeLeft < 0) this.state.timeLeft = 0;
 
-                // Защита от ухода в минус при лаге
-                if (this.state.timeLeft < 0) this.state.timeLeft = 0;
+            this.onTick(this.state);
 
-                this.onTick(this.state);
-
-                // Сдвигаем "последнее время" ровно на прошедшие секунды, чтобы не копить ошибку
-                this.lastTime += secondsPassed * 1000;
-            }
-
-            // Если время вышло (или ушло в 0 в этом тике)
             if (this.state.timeLeft <= 0) {
                 this._handleCycleComplete();
-                // Сбрасываем lastTime на сейчас для следующего цикла
-                this.lastTime = Date.now();
             }
         }
     }
 
     _handleCycleComplete() {
+        // Очищаем интервал сразу
+        clearInterval(this.intervalId);
+        this.state.isRunning = false;
+        this.state.targetEndTime = null;
+
         const audio = new Audio(CONFIG.audio.beep);
         audio.play().catch(e => console.log('Audio blocked', e));
 
@@ -236,6 +293,7 @@ class TimerEngine {
         }
 
         this._initTimeForMode();
+        this._persist(); // Сохраняем новый статус (следующий режим)
 
         this.onComplete({
             ...this.state,
@@ -244,21 +302,22 @@ class TimerEngine {
         });
 
         if (sessionFinished) {
-            this.pause();
-            if (Notification.permission === "granted") {
-                new Notification("Clean Dish", { body: "Сессия завершена! Ты молодец." });
-            } else {
-                alert("Сессия завершена! Ты молодец.");
-            }
+            this._notify("Сессия завершена! Ты молодец.");
         } else if (this.state.autoStart) {
-            // При автостарте не останавливаем интервал, просто обновляем UI
-            this.onTick(this.state);
-            if (Notification.permission === "granted") {
-                new Notification("Clean Dish", { body: finishedMode === 'work' ? "Время отдыха!" : "За работу!" });
-            }
+            this._notify(finishedMode === 'work' ? "Время отдыха!" : "За работу!");
+            // Автостарт: запускаем заново
+            this.start();
         } else {
-            this.pause();
             alert(finishedMode === 'work' ? 'Перерыв!' : 'К работе!');
+        }
+    }
+
+    _notify(msg) {
+        if (Notification.permission === "granted") {
+            new Notification("Clean Dish", { body: msg });
+        } else {
+            // alert блокирует выполнение JS, лучше в конце использовать
+            setTimeout(() => alert(msg), 100);
         }
     }
 }
@@ -484,23 +543,19 @@ class CleanDishApp {
         this.updateGlobalStats();
         this.refreshData();
 
-        // --- ВОССТАНОВЛЕНИЕ НАСТРОЕК ---
-        const lastScheme = localStorage.getItem('cleandish_scheme') || '4hours';
-        const lastAuto = localStorage.getItem('cleandish_autostart') === 'true';
+        // Мы убрали ручную установку схемы и автостарта отсюда, 
+        // так как TimerEngine._restoreState() теперь делает это сам внутри конструктора.
 
-        this.timer.setScheme(lastScheme);
-        this.timer.toggleAutoStart(lastAuto);
-
-        // Установка состояния чекбокса в UI
+        // Установка состояния чекбокса в UI на основе состояния таймера
         const checkAuto = document.getElementById('check-autostart');
-        checkAuto.checked = lastAuto;
+        // Берем актуальное состояние прямо из движка
+        checkAuto.checked = this.timer.state.autoStart;
 
         checkAuto.onchange = (e) => {
             const isChecked = e.target.checked;
             this.timer.toggleAutoStart(isChecked);
-            localStorage.setItem('cleandish_autostart', isChecked);
+            // localStorage сохраняется внутри timer.toggleAutoStart
         };
-        // -------------------------------
 
         this.refreshModeButtons();
         this.setupModal();
