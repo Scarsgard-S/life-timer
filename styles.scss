@@ -1,99 +1,626 @@
-// ==========================================================================
-// VARIABLES & SETTINGS
-// ==========================================================================
-$color-bg: #0a0b10;          // Глубокий темный (фон)
-$color-surface: #161b22;     // Цвет карточек (как в GitHub)
-$color-text-main: #e6edf3;   // Основной текст
-$color-text-muted: #8b949e;  // Приглушенный текст
-$color-accent: #238636;      // "Зеленый Гита" - твоя продуктивность
-$color-danger: #f85149;      // Цвет "Жучка" - тревога и дедлайн
+/* --- 1. VARIABLES & THEME --- */
+$c-bg: #0d1117;
+$c-card: #161b22;
+$c-border: #30363d;
+$c-text-main: #c9d1d9;
+$c-text-muted: #8b949e;
 
-$font-main: 'Inter', -apple-system, sans-serif;
-$font-numeric: 'JetBrains Mono', 'Roboto Mono', monospace; // Для таймера важна моноширинность
+$c-green: #2ea043;
+$c-yellow: #d29922;
+$c-red: #f85149;
+$c-blue: #1f6feb;
 
-// ==========================================================================
-// BASE STYLES
-// ==========================================================================
+$font-main: 'Inter', sans-serif;
+$font-mono: 'JetBrains Mono', monospace;
+
+/* --- 2. GLOBAL RESET & LAYOUT --- */
 body {
-    background-color: $color-bg;
-    color: $color-text-main;
+    background-color: $c-bg;
+    color: $c-text-main;
     font-family: $font-main;
-    display: flex;
-    justify-content: right;
-    align-items: center;
-    min-height: 100vh;
     margin: 0;
+    padding: 40px;
+    display: flex;
+    justify-content: center;
+    min-height: 100vh;
 }
 
-// ==========================================================================
-// COMPONENT: DISH-TIMER (THE BEETLE)
-// ==========================================================================
-.dish-timer {
+.dashboard-wrapper {
     display: flex;
-    flex-wrap: wrap;
-    gap: 20px;
-    padding: 40px;
-    max-width: 900px;
-    justify-content: center;
+    gap: 40px;
+    width: 100%;
+    max-width: 1200px;
+}
 
-    // Сетка карточек
-    &__stats {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-        gap: 1.5rem;
-        width: 100%;
+.main-panel {
+    flex: 1;
+}
+
+.sidebar-panel {
+    width: 300px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+/* --- 3. COMPONENTS: PROGRESS BAR --- */
+.progress-section {
+    margin-bottom: 40px;
+
+    .progress-info {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 10px;
+        font-family: $font-mono;
+        font-weight: 700;
+
+        b {
+            color: #fff;
+        }
     }
 
-    // Отдельная карточка показателя
-    .stat-card {
-        background: $color-surface;
-        border: 1px solid rgba($color-text-muted, 0.2);
-        border-radius: 12px;
-        padding: 20px;
-        text-align: center;
-        transition: transform 0.3s ease, border-color 0.3s ease;
+    .progress-track {
+        height: 12px;
+        background: #21262d;
+        border-radius: 6px;
+        overflow: hidden;
+    }
+
+    .progress-fill {
+        height: 100%;
+        background: $c-green;
+        width: 0%;
+        transition: width 1s ease, background 0.5s ease;
+        box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+    }
+}
+
+/* --- 4. COMPONENTS: TIMER ENGINE --- */
+.timer-workspace {
+    background: $c-card;
+    border: 1px solid $c-border;
+    border-radius: 12px;
+    padding: 30px;
+    margin-bottom: 40px;
+    text-align: center;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+}
+
+.timer-modes {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 30px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid $c-border;
+
+    .mode-btn {
+        background: transparent;
+        border: 1px solid $c-border;
+        color: $c-text-muted;
+        padding: 6px 12px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-family: $font-mono;
+        font-size: 0.85rem;
+        transition: all 0.2s;
 
         &:hover {
-            border-color: $color-accent;
-            transform: translateY(-5px);
+            border-color: $c-text-main;
+            color: $c-text-main;
         }
 
-        &__value {
-            display: block;
-            font-family: $font-numeric;
-            font-size: 2.5rem;
-            font-weight: 700;
-            line-height: 1;
-            margin-bottom: 8px;
-            color: $color-text-main;
+        &.active {
+            background: $c-blue;
+            border-color: $c-blue;
+            color: #fff;
+        }
+    }
+}
 
-            // Чтобы цифры не прыгали при смене
-            font-variant-numeric: tabular-nums;
+.time-value {
+    font-family: $font-mono;
+    font-size: 6rem;
+    font-weight: 700;
+    line-height: 1;
+    color: #fff;
+    text-shadow: 0 0 20px rgba(255, 255, 255, 0.05);
+    margin-bottom: 10px;
+}
+
+.timer-label {
+    color: $c-text-muted;
+    font-size: 0.9rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 20px;
+}
+
+.cycle-info {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    margin-bottom: 30px;
+
+    .cycle-pill {
+        background: #21262d;
+        padding: 4px 12px;
+        border-radius: 100px;
+        font-size: 0.8rem;
+        color: $c-text-main;
+        border: 1px solid $c-border;
+
+        &.is-work {
+            color: $c-green;
+            border-color: rgba($c-green, 0.3);
         }
 
-        &__label {
-            font-size: 0.85rem;
-            text-transform: uppercase;
-            letter-spacing: 0.1em;
-            color: $color-text-muted;
-            font-weight: 600;
+        &.is-break {
+            color: $c-yellow;
+            border-color: rgba($c-yellow, 0.3);
+        }
+    }
+}
+
+.timer-controls {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+
+    .btn-control {
+        border: none;
+        padding: 12px 32px;
+        border-radius: 6px;
+        font-weight: 700;
+        cursor: pointer;
+        font-size: 1rem;
+        transition: transform 0.1s;
+
+        &:active {
+            transform: scale(0.95);
+        }
+    }
+
+    .btn-main {
+        background: $c-green;
+        color: #fff;
+        box-shadow: 0 0 15px rgba($c-green, 0.3);
+
+        &:hover {
+            background: lighten($c-green, 5%);
         }
 
-        // Модификатор для главного "Жучка" (секунд или дней)
-        &--highlight {
-            border-bottom: 3px solid $color-danger;
-            
-            .stat-card__value {
-                color: $color-danger;
-            }
+        &.is-paused {
+            background: $c-yellow;
+            box-shadow: 0 0 15px rgba($c-yellow, 0.3);
         }
-        
-        &--accent {
-            border-bottom: 3px solid $color-accent;
-            
-            .stat-card__value {
-                color: $color-accent;
-            }
+    }
+
+    .btn-secondary {
+        background: #21262d;
+        color: $c-text-main;
+        border: 1px solid $c-border;
+
+        &:hover {
+            background: #30363d;
         }
+    }
+}
+
+/* --- 5. COMPONENTS: HEATMAP (Fixed Legend & God Mode) --- */
+.heatmap-section {
+    display: flex;
+    flex-direction: column;
+}
+
+.heatmap-container {
+    background: $c-card;
+    border: 1px solid $c-border;
+    border-radius: 6px;
+    padding: 20px 20px 10px 20px;
+    overflow: hidden;
+    margin-bottom: 10px;
+    /* Отступ до легенды */
+}
+
+.heatmap-scroll-wrapper {
+    overflow-x: auto;
+    padding-bottom: 10px;
+    scrollbar-width: thin;
+    scrollbar-color: $c-border transparent;
+}
+
+.heatmap-months {
+    display: flex;
+    margin-bottom: 8px;
+    padding-left: 30px;
+    position: relative;
+    height: 16px;
+    /* Чуть выше контейнер */
+
+    .month-label {
+        color: $c-text-muted;
+        font-size: 12px;
+        /* Увеличили шрифт */
+        font-weight: 500;
+        line-height: 1;
+        position: absolute;
+        top: 0;
+        text-transform: capitalize;
+    }
+}
+
+.heatmap-body {
+    display: flex;
+    gap: 6px;
+}
+
+.heatmap-weekdays {
+    display: grid;
+    grid-template-rows: repeat(7, 11px);
+    gap: 3px;
+    padding-top: 0;
+
+    div {
+        font-size: 10px;
+        /* Чуть крупнее буквы дней */
+        line-height: 11px;
+        color: $c-text-muted;
+        height: 11px;
+        display: flex;
+        align-items: center;
+        visibility: hidden;
+    }
+
+    div:nth-child(2),
+    div:nth-child(4),
+    div:nth-child(6) {
+        visibility: visible;
+    }
+}
+
+.heatmap-grid {
+    display: grid;
+    grid-template-rows: repeat(7, 11px);
+    grid-auto-flow: column;
+    grid-auto-columns: 11px;
+    gap: 3px;
+}
+
+/* Квадратики */
+.heatmap-square {
+    width: 11px;
+    height: 11px;
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: 2px;
+    border: 1px solid transparent;
+
+    /* Стандартные уровни (Зеленые) */
+    &[data-level="1"] {
+        background: #0e4429;
+        border-color: rgba(255, 255, 255, 0.05);
+    }
+
+    &[data-level="2"] {
+        background: #006d32;
+        border-color: rgba(255, 255, 255, 0.05);
+    }
+
+    &[data-level="3"] {
+        background: #26a641;
+        border-color: rgba(255, 255, 255, 0.05);
+    }
+
+    &[data-level="4"] {
+        background: #39d353;
+        border-color: rgba(255, 255, 255, 0.05);
+    }
+
+    /* GOD MODE (6+ часов) - Огненный/Золотой */
+    &[data-level="5"] {
+        background: #fbd38d;
+        /* Светлое золото */
+        border-color: #f6ad55;
+        box-shadow: 0 0 4px rgba(251, 211, 141, 0.4);
+        /* Легкое свечение */
+    }
+
+    &.is-today {
+        border: 1px solid #fff;
+        z-index: 2;
+    }
+}
+
+/* ЛЕГЕНДА (Фикс вертикальности) */
+.heatmap-legend {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    /* Прижать вправо */
+    gap: 6px;
+    font-size: 11px;
+    color: $c-text-muted;
+    width: 100%;
+    /* На всю ширину */
+    flex-wrap: nowrap;
+    /* Запретить перенос */
+    margin-top: 5px;
+
+    span {
+        white-space: nowrap;
+    }
+}
+
+/* --- 6. COMPONENTS: STAT CARDS --- */
+.stat-card {
+    background: $c-card;
+    border: 1px solid $c-border;
+    padding: 20px;
+    border-radius: 12px;
+    text-align: center;
+    transition: transform 0.2s;
+
+    &:hover {
+        transform: translateY(-2px);
+        border-color: $c-text-muted;
+    }
+
+    &__value {
+        display: block;
+        font-family: $font-mono;
+        font-size: 1.8rem;
+        font-weight: 700;
+        color: #fff;
+        margin-bottom: 6px;
+    }
+
+    &__label {
+        color: $c-text-muted;
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+    }
+
+    &--accent {
+        border-left: 3px solid $c-green;
+    }
+}
+
+.stat-card--battery {
+    .battery-outer {
+        height: 6px;
+        background: #000;
+        border-radius: 4px;
+        margin: 12px 0;
+        overflow: hidden;
+        position: relative;
+    }
+
+    .battery-level {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, $c-red, $c-green);
+        transition: width 1s linear;
+    }
+}
+
+.streak-panel {
+    background: #1c2128;
+    border: 1px solid $c-border;
+    border-radius: 12px;
+    padding: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 15px;
+
+    .streak-icon {
+        font-size: 1.5rem;
+    }
+
+    .streak-count {
+        font-weight: 700;
+        font-family: $font-mono;
+    }
+
+    &.is-broken {
+        opacity: 0.6;
+        filter: grayscale(1);
+        border-style: dashed;
+    }
+}
+
+/* --- TOOLTIP --- */
+.custom-tooltip {
+    position: fixed;
+    background: rgba(0, 0, 0, 0.9);
+    color: #fff;
+    padding: 8px 12px;
+    border-radius: 4px;
+    font-size: 12px;
+    pointer-events: none;
+    display: none;
+    z-index: 1000;
+    border: 1px solid $c-border;
+}
+
+/* --- 7. MODALS & UTILS --- */
+.hidden {
+    display: none !important;
+}
+
+.section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+
+    .btn-text {
+        background: none;
+        border: none;
+        color: $c-text-muted;
+        cursor: pointer;
+        font-family: $font-mono;
+        font-size: 0.8rem;
+
+        &:hover {
+            color: $c-blue;
+            text-decoration: underline;
+        }
+    }
+}
+
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.7);
+    backdrop-filter: blur(5px);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 2000;
+}
+
+.modal-card {
+    background: $c-card;
+    border: 1px solid $c-border;
+    padding: 30px;
+    border-radius: 12px;
+    width: 300px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+
+    .modal-title {
+        margin: 0 0 5px 0;
+        color: #fff;
+    }
+
+    .modal-subtitle {
+        margin: 0 0 20px 0;
+        color: $c-text-muted;
+        font-size: 0.8rem;
+    }
+}
+
+.form-group {
+    margin-bottom: 20px;
+
+    label {
+        display: block;
+        color: $c-text-muted;
+        font-size: 0.8rem;
+        margin-bottom: 8px;
+    }
+}
+
+.input-dark {
+    width: 100%;
+    background: #0d1117;
+    border: 1px solid $c-border;
+    color: #fff;
+    padding: 10px;
+    border-radius: 6px;
+    font-family: $font-mono;
+    box-sizing: border-box;
+
+    &:focus {
+        outline: none;
+        border-color: $c-blue;
+    }
+}
+
+.modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 30px;
+}
+
+.control-options {
+    margin-bottom: 15px;
+    display: flex;
+    justify-content: center;
+}
+
+/* --- TOGGLE SWITCH (Modern Style) --- */
+.control-options {
+    margin-bottom: 20px;
+    display: flex;
+    justify-content: center;
+}
+
+.buttons-row {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+}
+
+.toggle-switch {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    user-select: none;
+
+    /* Скрываем стандартный чекбокс */
+    input {
+        opacity: 0;
+        width: 0;
+        height: 0;
+        position: absolute;
+    }
+
+    /* Трек слайдера */
+    .slider {
+        position: relative;
+        display: inline-block;
+        width: 36px;
+        height: 20px;
+        background-color: #30363d;
+        /* Цвет выкл */
+        border-radius: 20px;
+        transition: .3s;
+        border: 1px solid #30363d;
+    }
+
+    /* Кружок слайдера */
+    .slider:before {
+        position: absolute;
+        content: "";
+        height: 14px;
+        width: 14px;
+        left: 3px;
+        bottom: 2px;
+        background-color: white;
+        border-radius: 50%;
+        transition: .3s;
+    }
+
+    /* Состояние ВКЛ */
+    input:checked+.slider {
+        background-color: #2ea043;
+        /* Зеленый */
+        border-color: #2ea043;
+    }
+
+    input:checked+.slider:before {
+        transform: translateX(16px);
+    }
+
+    /* Текст */
+    .toggle-label {
+        color: #8b949e;
+        font-size: 0.85rem;
+        font-family: 'JetBrains Mono', monospace;
+        transition: color 0.3s;
+    }
+
+    input:checked~.toggle-label {
+        color: #c9d1d9;
+        /* Ярче при включении */
     }
 }
