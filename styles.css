@@ -563,4 +563,78 @@ body {
 .toggle-switch input:checked ~ .toggle-label {
   color: #c9d1d9;
   /* Ярче при включении */
+}
+
+/* --- 8. TIMELINE VISUALIZATION --- */
+.timeline-visual {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin-bottom: 30px;
+  padding: 0 10px;
+  flex-wrap: wrap;
+  /* Чтобы на мобильном переносилось, если очень много шагов */
+}
+
+.timeline-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  opacity: 0.3;
+  /* Будущие шаги тусклые */
+  transition: all 0.3s ease;
+  cursor: default;
+}
+
+.timeline-step.is-active {
+  opacity: 1;
+  transform: translateY(-2px);
+}
+
+.timeline-step.is-done {
+  opacity: 0.6;
+  filter: saturate(0.5);
+  /* Прошедшие шаги чуть обесцвечены */
+}
+
+/* Сама полоска шага */
+.step-bar {
+  height: 6px;
+  border-radius: 4px;
+  width: 40px;
+  /* Базовая ширина, JS может менять */
+  margin-bottom: 6px;
+  background: #30363d;
+  /* Дефолт */
+}
+
+/* Цвета полосок */
+.timeline-step.type-work .step-bar {
+  background: #2ea043;
+  /* Green */
+  box-shadow: 0 0 5px rgba(46, 160, 67, 0.4);
+}
+
+.timeline-step.type-break .step-bar {
+  background: #d29922;
+  /* Yellow */
+}
+
+/* Подпись под полоской (время) */
+.step-label {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.65rem;
+  color: #8b949e;
+  white-space: nowrap;
+}
+
+.timeline-step.is-active .step-label {
+  color: #fff;
+  font-weight: bold;
+}
+
+/* Тултип при наведении (опционально, через title атрибут проще) */
+.timeline-step:hover {
+  opacity: 1;
 }/*# sourceMappingURL=styles.css.map */

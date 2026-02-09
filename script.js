@@ -17,13 +17,34 @@ const CONFIG = {
         weekendHours: 2,
     },
     schemes: {
-        '4hours': { title: '4 hours', work: 45, break: 20, cycles: 4 },
-        '3hours': { title: '3 hours', work: 50, break: 15, cycles: 3 },
-        '2hours': { title: '2 hours', work: 50, break: 20, cycles: 2 },
-        '6h_max': { title: '6h max', work: 50, break: 12, cycles: 6 },
-        '6h_min': { title: '6h min', work: 40, break: 24, cycles: 6 },
-        '90min': { title: '90 min', work: 40, break: 10, cycles: 2 },
-        'classic': { title: 'Classic', work: 25, break: 5, cycles: 2 },
+        // --- 1. SMART SCENARIOS (Timeline based) ---
+        'deep_flow': {
+            title: '🧘 Deep Flow (3h)',
+            work: 80,
+            break: 20,
+            cycles: 2
+        },
+        'admin_first': {
+            title: '⚡ Admin First (4h)',
+            timeline: [
+                { type: 'work', minutes: 30, label: 'ADMIN / WARM-UP' },
+                { type: 'break', minutes: 10, label: 'SHORT REST' },
+                { type: 'work', minutes: 90, label: 'DEEP WORK I' },
+                { type: 'break', minutes: 20, label: 'RECHARGE' },
+                { type: 'work', minutes: 90, label: 'DEEP WORK II' }
+            ]
+        },
+
+        // --- 2. STANDARD BLOCKS ---
+        'balanced_4h': { title: '⚖️ Balanced (4h)', work: 45, break: 20, cycles: 4 },
+        'intense_3h': { title: '🔥 Intense (3h)', work: 50, break: 15, cycles: 3 },
+        'task_2h': { title: '🎯 Task Block (2h)', work: 50, break: 20, cycles: 2 },
+
+        // --- 3. EXTREMES ---
+        'hard_mode': { title: '🏔️ Hard Mode (6h)', work: 50, break: 12, cycles: 6 },
+        'long_run': { title: '🐢 Long Run (6h)', work: 40, break: 24, cycles: 6 },
+        'sprint_90': { title: '🚀 Sprint (90m)', work: 40, break: 10, cycles: 2 },
+        'pomodoro': { title: '🍅 Pomodoro', work: 25, break: 5, cycles: 2 },
     },
     audio: {
         beep: 'https://actions.google.com/sounds/v1/alarms/beep_short.ogg'
@@ -42,7 +63,6 @@ const Utils = {
         return `${m}:${s}`;
     },
 
-    // Получаем дату в формате YYYY-MM-DD по МЕСТНОМУ времени (важно!)
     getLocalDateKey: (date = new Date()) => {
         const offset = date.getTimezoneOffset() * 60000;
         return new Date(date.getTime() - offset).toISOString().split('T')[0];
@@ -98,26 +118,23 @@ class StorageManager {
         return Object.values(data).reduce((acc, val) => acc + val, 0);
     }
 
-    // Подсчет стрика (дней подряд)
     getStreak() {
         const data = this.getAll();
         let streak = 0;
         let d = new Date();
 
-        // Проверяем сегодня
         const todayKey = Utils.getLocalDateKey(d);
         if (data[todayKey] && data[todayKey] > 0) {
             streak++;
         }
 
-        // Идем назад в прошлое
         while (true) {
-            d.setDate(d.getDate() - 1); // Вчера, позавчера...
+            d.setDate(d.getDate() - 1);
             const key = Utils.getLocalDateKey(d);
             if (data[key] && data[key] > 0) {
                 streak++;
             } else {
-                break; // Цепочка прервалась
+                break;
             }
         }
         return streak;
@@ -125,29 +142,29 @@ class StorageManager {
 }
 
 /* =========================================
-   4. TIMER ENGINE (Persistent & Robust)
+   4. TIMER ENGINE (Core Logic & Bug Fixes)
    ========================================= */
 class TimerEngine {
     constructor(onTick, onComplete) {
         this.STORAGE_KEY = 'cleandish_timer_state_v1';
         this.state = {
-            schemeKey: '4hours',
+            schemeKey: 'balanced_4h',
             mode: 'work',
             timeLeft: 0,
             cycle: 1,
+            stepIndex: 0,
+            customLabel: null,
             isRunning: false,
             autoStart: false,
-            targetEndTime: null // Новое поле: когда таймер должен закончиться
+            targetEndTime: null
         };
         this.intervalId = null;
         this.onTick = onTick;
         this.onComplete = onComplete;
 
-        // Пытаемся восстановить состояние при загрузке
         this._restoreState();
     }
 
-    // Сохранение состояния в браузер
     _persist() {
         localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.state));
     }
@@ -155,7 +172,7 @@ class TimerEngine {
     setScheme(key) {
         if (!CONFIG.schemes[key]) return;
         this.state.schemeKey = key;
-        this.reset(); // Сброс сохраняет новое состояние
+        this.reset();
     }
 
     toggleAutoStart(isEnable) {
@@ -165,12 +182,13 @@ class TimerEngine {
 
     start() {
         if (this.state.isRunning) return;
-
         this.state.isRunning = true;
 
-        // Если это старт с паузы или сначала - вычисляем целевое время
-        // Текущее время + сколько секунд осталось * 1000
-        this.state.targetEndTime = Date.now() + (this.state.timeLeft * 1000);
+        if (!this.state.targetEndTime) {
+            this.state.targetEndTime = Date.now() + (this.state.timeLeft * 1000);
+        } else {
+            this.state.targetEndTime = Date.now() + (this.state.timeLeft * 1000);
+        }
 
         this._persist();
         this._startInterval();
@@ -179,7 +197,7 @@ class TimerEngine {
 
     pause() {
         this.state.isRunning = false;
-        this.state.targetEndTime = null; // Сбрасываем цель, храним только остаток
+        this.state.targetEndTime = null;
         this._persist();
         clearInterval(this.intervalId);
         this.onTick(this.state);
@@ -188,6 +206,7 @@ class TimerEngine {
     reset() {
         this.pause();
         this.state.cycle = 1;
+        this.state.stepIndex = 0;
         this.state.mode = 'work';
         this._initTimeForMode();
         this._persist();
@@ -196,7 +215,6 @@ class TimerEngine {
 
     _startInterval() {
         clearInterval(this.intervalId);
-        // Тикаем чаще для плавности UI
         this.intervalId = setInterval(() => this._tick(), 200);
     }
 
@@ -205,57 +223,68 @@ class TimerEngine {
         if (savedRaw) {
             try {
                 const saved = JSON.parse(savedRaw);
-                // Восстанавливаем поля
                 this.state = { ...this.state, ...saved };
 
-                // Если таймер был запущен, проверяем, сколько времени прошло
+                if (!CONFIG.schemes[this.state.schemeKey]) {
+                    console.warn(`Scheme ${this.state.schemeKey} not found, resetting.`);
+                    this.state.schemeKey = 'balanced_4h';
+                    this.reset();
+                    return;
+                }
+
                 if (this.state.isRunning && this.state.targetEndTime) {
                     const now = Date.now();
                     const deltaSeconds = Math.ceil((this.state.targetEndTime - now) / 1000);
 
                     if (deltaSeconds > 0) {
-                        // Таймер все еще идет
                         this.state.timeLeft = deltaSeconds;
                         this._startInterval();
                     } else {
-                        // Таймер истек, пока браузер был закрыт
                         this.state.timeLeft = 0;
                         this.state.isRunning = false;
                         this.state.targetEndTime = null;
-                        // Можно автоматически завершить цикл, но лучше дать пользователю нажать кнопку,
-                        // чтобы он увидел, что произошло. Пока просто покажем 00:00
                         this._handleCycleComplete();
                         return;
                     }
                 }
             } catch (e) {
-                console.error('Ошибка восстановления таймера', e);
+                console.error('State restore error', e);
+                this._initTimeForMode();
             }
         } else {
-            // Если сохранений нет, инициализируем дефолт
             this._initTimeForMode();
         }
     }
 
     _initTimeForMode() {
         const scheme = CONFIG.schemes[this.state.schemeKey];
-        const minutes = this.state.mode === 'work' ? scheme.work : scheme.break;
-        this.state.timeLeft = Math.floor(minutes * 60);
+
+        if (scheme.timeline) {
+            const step = scheme.timeline[this.state.stepIndex];
+            if (step) {
+                this.state.mode = step.type;
+                this.state.timeLeft = Math.floor(step.minutes * 60);
+                this.state.customLabel = step.label;
+                this.state.cycle = this.state.stepIndex + 1;
+            } else {
+                this.state.timeLeft = 0;
+            }
+        } else {
+            const minutes = this.state.mode === 'work' ? scheme.work : scheme.break;
+            this.state.timeLeft = Math.floor(minutes * 60);
+            this.state.customLabel = null;
+        }
     }
 
     _tick() {
         if (!this.state.isRunning || !this.state.targetEndTime) return;
 
         const now = Date.now();
-        // Математика: Цель - Сейчас = Остаток
         const secondsLeft = Math.ceil((this.state.targetEndTime - now) / 1000);
 
         if (secondsLeft !== this.state.timeLeft) {
             this.state.timeLeft = secondsLeft;
-
-            // Защита от лишних перерисовок и отрицательных чисел
             if (this.state.timeLeft < 0) this.state.timeLeft = 0;
-
             this.onTick(this.state);
 
             if (this.state.timeLeft <= 0) {
@@ -265,7 +294,6 @@ class TimerEngine {
     }
 
     _handleCycleComplete() {
-        // Очищаем интервал сразу
         clearInterval(this.intervalId);
         this.state.isRunning = false;
         this.state.targetEndTime = null;
@@ -274,41 +302,75 @@ class TimerEngine {
         audio.play().catch(e => console.log('Audio blocked', e));
 
         const scheme = CONFIG.schemes[this.state.schemeKey];
-        const finishedMode = this.state.mode;
         let minutesEarned = 0;
         let sessionFinished = false;
 
-        if (this.state.mode === 'work') {
-            minutesEarned = scheme.work;
-            this.state.mode = 'break';
+        // --- ЛОГИКА ЗАВЕРШЕНИЯ ---
+        if (scheme.timeline) {
+            // 1. СЦЕНАРИЙ
+            const currentStep = scheme.timeline[this.state.stepIndex];
+            if (currentStep.type === 'work') minutesEarned = currentStep.minutes;
 
-            if (this.state.cycle >= scheme.cycles) {
+            this.state.stepIndex++;
+            if (this.state.stepIndex >= scheme.timeline.length) {
                 sessionFinished = true;
-                this.state.cycle = 1;
-                this.state.mode = 'work';
+                this.state.stepIndex = 0;
             }
         } else {
-            this.state.mode = 'work';
-            this.state.cycle++;
+            // 2. КЛАССИКА (FIX "Призрачного перерыва")
+            const finishedMode = this.state.mode;
+
+            if (finishedMode === 'work') {
+                minutesEarned = scheme.work;
+
+                // Проверяем, последний ли это цикл
+                if (this.state.cycle >= scheme.cycles) {
+                    // Если это НЕ Помодоро, то мы заканчиваем прямо здесь, не начиная перерыв
+                    if (this.state.schemeKey !== 'pomodoro') {
+                        sessionFinished = true;
+                        this.state.cycle = 1;
+                        this.state.mode = 'work'; // Сброс на начало для следующего раза
+                    } else {
+                        // Помодоро: идем на заслуженный длинный перерыв
+                        this.state.mode = 'break';
+                    }
+                } else {
+                    // Не последний цикл - идем на перерыв
+                    this.state.mode = 'break';
+                }
+            } else {
+                // Закончился перерыв
+                if (this.state.schemeKey === 'pomodoro' && this.state.cycle >= scheme.cycles) {
+                    // Закончился длинный перерыв Помодоро
+                    sessionFinished = true;
+                    this.state.cycle = 1;
+                    this.state.mode = 'work';
+                } else {
+                    this.state.mode = 'work';
+                    this.state.cycle++;
+                }
+            }
         }
 
         this._initTimeForMode();
-        this._persist(); // Сохраняем новый статус (следующий режим)
+        this._persist();
 
         this.onComplete({
             ...this.state,
-            mode: finishedMode,
+            // Для корректного UI: если сессия завершена, режим 'done' или начальный
+            mode: sessionFinished ? 'done' : this.state.mode,
             minutesEarned: minutesEarned
         });
 
+        const nextLabel = this.state.customLabel || (this.state.mode === 'work' ? 'FOCUS' : 'BREAK');
+
         if (sessionFinished) {
-            this._notify("Сессия завершена! Ты молодец.");
+            this._notify("Сессия завершена! Спринт закрыт.");
         } else if (this.state.autoStart) {
-            this._notify(finishedMode === 'work' ? "Время отдыха!" : "За работу!");
-            // Автостарт: запускаем заново
+            this._notify(`Смена этапа: ${nextLabel}`);
             this.start();
         } else {
-            alert(finishedMode === 'work' ? 'Перерыв!' : 'К работе!');
+            alert(`Этап завершен. Следующий: ${nextLabel}`);
         }
     }
 
@@ -316,14 +378,13 @@ class TimerEngine {
         if (Notification.permission === "granted") {
             new Notification("Clean Dish", { body: msg });
         } else {
-            // alert блокирует выполнение JS, лучше в конце использовать
             setTimeout(() => alert(msg), 100);
         }
     }
 }
 
 /* =========================================
-   5. UI MANAGER
+   5. UI MANAGER (Performance Optimized)
    ========================================= */
 class UIManager {
     constructor() {
@@ -345,31 +406,29 @@ class UIManager {
             heatmap: document.getElementById('heatmap-grid'),
             tooltip: document.getElementById('custom-tooltip'),
             streakValue: document.getElementById('streak-value'),
-            streakCard: document.getElementById('streak-card')
+            streakCard: document.getElementById('streak-card'),
+            timelineVisual: document.getElementById('timeline-visual')
         };
 
-        // Запрос прав на уведомления
+        // КЭШ ДЛЯ ОПТИМИЗАЦИИ
+        this.lastSchemeKey = null;
+
         if (Notification.permission !== "granted") Notification.requestPermission();
 
-        // --- НОВЫЙ КОД: Тултипы для легенды ---
         const legendSquares = document.querySelectorAll('.heatmap-legend .heatmap-square');
         legendSquares.forEach(sq => {
             sq.addEventListener('mousemove', (e) => {
                 const text = sq.getAttribute('data-tooltip');
                 if (!text) return;
-
                 this.els.tooltip.style.display = 'block';
-                // Позиционируем над квадратиком
                 this.els.tooltip.style.left = (e.clientX - 20) + 'px';
                 this.els.tooltip.style.top = (e.clientY - 35) + 'px';
                 this.els.tooltip.innerHTML = text;
             });
-
             sq.addEventListener('mouseleave', () => {
                 this.els.tooltip.style.display = 'none';
             });
         });
-        // ---------------------------------------
     }
 
     renderGlobalStats(stats) {
@@ -387,11 +446,10 @@ class UIManager {
         this.els.resSeconds.textContent = Utils.formatNumber(stats.resourceSeconds);
         this.els.resBattery.style.width = stats.resourcePercent + '%';
 
-        // Streak render
         this.els.streakValue.textContent = `${stats.streak} дней`;
         if (stats.streak === 0) {
             this.els.streakCard.classList.add('is-broken');
-            this.els.streakCard.querySelector('.streak-icon').textContent = '🧊'; // Лед
+            this.els.streakCard.querySelector('.streak-icon').textContent = '🧊';
         } else {
             this.els.streakCard.classList.remove('is-broken');
             this.els.streakCard.querySelector('.streak-icon').textContent = '🔥';
@@ -402,11 +460,15 @@ class UIManager {
         const scheme = CONFIG.schemes[state.schemeKey];
         this.els.timerTime.textContent = Utils.formatTime(state.timeLeft);
         document.title = `${Utils.formatTime(state.timeLeft)} | Clean Dish`;
-        this.els.timerStatus.textContent = state.mode === 'work' ? 'Глубокий Фокус' : 'Перезагрузка';
-        this.els.cycleCount.textContent = `Цикл: ${state.cycle} / ${scheme.cycles}`;
 
-        this.els.cycleType.textContent = state.mode.toUpperCase();
-        this.els.cycleType.className = `cycle-pill ${state.mode === 'work' ? 'is-work' : 'is-break'}`;
+        let statusText = state.mode === 'work' ? 'Глубокий Фокус' : 'Перезагрузка';
+        if (state.customLabel) {
+            statusText = state.customLabel;
+        }
+        this.els.timerStatus.textContent = statusText;
+
+        // Вызываем оптимизированный рендер
+        this.renderTimeline(state);
 
         if (state.isRunning) {
             this.els.btnToggle.textContent = 'PAUSE';
@@ -414,6 +476,89 @@ class UIManager {
         } else {
             this.els.btnToggle.textContent = 'START';
             this.els.btnToggle.classList.remove('is-paused');
+        }
+    }
+
+    renderTimeline(state) {
+        const container = this.els.timelineVisual;
+        if (!container) return;
+
+        const scheme = CONFIG.schemes[state.schemeKey];
+        let steps = [];
+
+        // 1. ПОДГОТОВКА ДАННЫХ (Virtual DOM)
+        if (scheme.timeline) {
+            steps = scheme.timeline.map((s, i) => ({
+                type: s.type,
+                minutes: s.minutes,
+                label: s.minutes + 'm',
+                fullLabel: s.label || s.type.toUpperCase(),
+                index: i
+            }));
+        } else {
+            for (let i = 0; i < scheme.cycles; i++) {
+                steps.push({
+                    type: 'work',
+                    minutes: scheme.work,
+                    label: scheme.work + 'm',
+                    fullLabel: `CYCLE ${i + 1} WORK`,
+                    index: steps.length
+                });
+                // Показываем хвост перерыва только если это не последний цикл
+                // ИЛИ если это Помодоро
+                if (i < scheme.cycles - 1 || state.schemeKey === 'pomodoro') {
+                    steps.push({
+                        type: 'break',
+                        minutes: scheme.break,
+                        label: scheme.break + 'm',
+                        fullLabel: `CYCLE ${i + 1} BREAK`,
+                        index: steps.length
+                    });
+                }
+            }
+        }
+
+        // 2. ОТРИСОВКА (Только при изменении структуры)
+        // Если схема сменилась ИЛИ количество шагов отличается (защита от багов)
+        const shouldRebuild = (this.lastSchemeKey !== state.schemeKey) || (container.children.length !== steps.length);
+
+        if (shouldRebuild) {
+            container.innerHTML = '';
+            steps.forEach((step) => {
+                const el = document.createElement('div');
+                el.className = `timeline-step type-${step.type}`;
+                const width = Math.max(30, Math.min(80, step.minutes * 1.5));
+                el.innerHTML = `
+                    <div class="step-bar" style="width: ${width}px;"></div>
+                    <div class="step-label">${step.label}</div>
+                `;
+                el.title = `${step.fullLabel} (${step.minutes} мин)`;
+                container.appendChild(el);
+            });
+            this.lastSchemeKey = state.schemeKey;
+        }
+
+        // 3. ОБНОВЛЕНИЕ СОСТОЯНИЯ (Каждый тик)
+        let currentIndex = 0;
+        if (scheme.timeline) {
+            currentIndex = state.stepIndex;
+        } else {
+            currentIndex = (state.cycle - 1) * 2 + (state.mode === 'break' ? 1 : 0);
+        }
+
+        // Работаем с уже существующими DOM элементами
+        const children = container.children;
+        for (let i = 0; i < children.length; i++) {
+            const el = children[i];
+            // Сброс
+            el.classList.remove('is-active', 'is-done');
+
+            // Установка
+            if (i === currentIndex) {
+                el.classList.add('is-active');
+            } else if (i < currentIndex) {
+                el.classList.add('is-done');
+            }
         }
     }
 
@@ -429,37 +574,27 @@ class UIManager {
     }
 
     renderHeatmap(historyData, startDate, deadline) {
+        // ... (Код Heatmap без изменений)
         const grid = this.els.heatmap;
         const monthsContainer = document.getElementById('heatmap-months');
-
         grid.innerHTML = '';
         monthsContainer.innerHTML = '';
-
         const now = new Date();
         let current = new Date(startDate);
-
-        // Сдвиг на воскресенье
         const dayOfWeek = current.getDay();
         current.setDate(current.getDate() - dayOfWeek);
-
         let weekIndex = 0;
         let lastMonth = -1;
-
-        // Размер шага: ширина квадрата (11) + gap (3) = 14px
         const COL_WIDTH = 14;
-
         while (current <= deadline) {
-            // --- Логика Месяцев ---
             if (current.getDay() === 0) {
                 const currentMonth = current.getMonth();
-                // Показываем метку, если месяц сменился И это не самая первая колонка (чтобы скрыть Декабрь 2025)
                 if (currentMonth !== lastMonth) {
-                    // Хак: скрываем метку для первой недели, если это Декабрь (индекс 11)
                     if (weekIndex > 0 || currentMonth !== 11) {
                         const monthName = current.toLocaleDateString('ru-RU', { month: 'short' });
                         const label = document.createElement('div');
                         label.className = 'month-label';
-                        label.textContent = monthName.replace('.', ''); // "янв" без точки
+                        label.textContent = monthName.replace('.', '');
                         label.style.left = `${weekIndex * COL_WIDTH}px`;
                         monthsContainer.appendChild(label);
                     }
@@ -467,40 +602,29 @@ class UIManager {
                 }
                 weekIndex++;
             }
-
-            // --- Квадратик ---
             const square = document.createElement('div');
             square.className = 'heatmap-square';
-
             const dateKey = Utils.getLocalDateKey(current);
             const minutes = historyData[dateKey] || 0;
             const hours = minutes / 60;
-
-            // --- Уровни Активности ---
             let level = 0;
-            if (hours >= 6) level = 5;      // God Mode (Золотой)
-            else if (hours >= 4.5) level = 4; // Очень много
-            else if (hours >= 3) level = 3;   // Норма
-            else if (hours >= 1.5) level = 2; // Мало
-            else if (hours > 0) level = 1;    // Чуть-чуть
-
+            if (hours >= 6) level = 5;
+            else if (hours >= 4.5) level = 4;
+            else if (hours >= 3) level = 3;
+            else if (hours >= 1.5) level = 2;
+            else if (hours > 0) level = 1;
             square.dataset.level = level;
-
             if (current.toDateString() === now.toDateString()) {
                 square.classList.add('is-today');
                 setTimeout(() => {
                     square.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
                 }, 500);
             }
-
-            // Tooltip
             const dateStr = current.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', weekday: 'short' });
             square.onmousemove = (e) => {
                 this.els.tooltip.style.display = 'block';
                 let left = e.clientX + 10;
-                // Защита от вылета за край экрана
                 if (left > window.innerWidth - 120) left = e.clientX - 110;
-
                 this.els.tooltip.style.left = left + 'px';
                 this.els.tooltip.style.top = (e.clientY + 10) + 'px';
                 this.els.tooltip.innerHTML = `<b>${dateStr}</b><br>${hours > 0 ? hours.toFixed(1) + ' ч.' : 'Нет активности'}`;
@@ -508,7 +632,6 @@ class UIManager {
             square.onmouseleave = () => {
                 this.els.tooltip.style.display = 'none';
             };
-
             grid.appendChild(square);
             current.setDate(current.getDate() + 1);
         }
@@ -532,10 +655,12 @@ class CleanDishApp {
     }
 
     handleTimerComplete(result) {
-        if (result.mode === 'work') {
-            this.storage.addMinutesToToday(result.minutesEarned);
-            this.refreshData();
-            // Звук и уведомление уже в TimerEngine
+        if (result.mode === 'work' || result.mode === 'done') {
+            // Сохраняем только рабочее время
+            if (result.minutesEarned > 0) {
+                this.storage.addMinutesToToday(result.minutesEarned);
+                this.refreshData();
+            }
         }
     }
 
@@ -543,18 +668,12 @@ class CleanDishApp {
         this.updateGlobalStats();
         this.refreshData();
 
-        // Мы убрали ручную установку схемы и автостарта отсюда, 
-        // так как TimerEngine._restoreState() теперь делает это сам внутри конструктора.
-
-        // Установка состояния чекбокса в UI на основе состояния таймера
         const checkAuto = document.getElementById('check-autostart');
-        // Берем актуальное состояние прямо из движка
         checkAuto.checked = this.timer.state.autoStart;
 
         checkAuto.onchange = (e) => {
             const isChecked = e.target.checked;
             this.timer.toggleAutoStart(isChecked);
-            // localStorage сохраняется внутри timer.toggleAutoStart
         };
 
         this.refreshModeButtons();
@@ -578,11 +697,11 @@ class CleanDishApp {
         const btnSave = document.getElementById('btn-save-entry');
         const inputDate = document.getElementById('input-date');
         const inputMin = document.getElementById('input-minutes');
-        const btnBackup = document.getElementById('btn-download-backup'); // Новая кнопка
+        const btnBackup = document.getElementById('btn-download-backup');
 
         btnEdit.onclick = () => {
             modal.classList.remove('hidden');
-            inputDate.value = Utils.getLocalDateKey(); // Сегодня
+            inputDate.value = Utils.getLocalDateKey();
         };
 
         btnCancel.onclick = () => modal.classList.add('hidden');
@@ -597,14 +716,13 @@ class CleanDishApp {
             }
         };
 
-        // ЛОГИКА СКАЧИВАНИЯ
         btnBackup.onclick = () => {
             const data = this.storage.getAll();
             const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(data, null, 2));
             const downloadAnchorNode = document.createElement('a');
             downloadAnchorNode.setAttribute("href", dataStr);
             downloadAnchorNode.setAttribute("download", "cleandish_backup_" + Utils.getLocalDateKey() + ".json");
-            document.body.appendChild(downloadAnchorNode); // required for firefox
+            document.body.appendChild(downloadAnchorNode);
             downloadAnchorNode.click();
             downloadAnchorNode.remove();
         };
@@ -614,10 +732,8 @@ class CleanDishApp {
         const history = this.storage.getAll();
         const totalMinutes = this.storage.getTotalMinutes();
 
-        // 1. Heatmap
         this.ui.renderHeatmap(history, CONFIG.dates.start, CONFIG.dates.deadline);
 
-        // 2. Focus Hours
         const totalHours = (totalMinutes / 60).toFixed(1);
         document.querySelector('[data-bind="focusHours"]').textContent = Utils.formatNumber(totalHours);
     }
@@ -627,8 +743,7 @@ class CleanDishApp {
             if (this.timer.state.isRunning && !confirm('Сменить режим? Прогресс будет сброшен.')) return;
 
             this.timer.setScheme(key);
-            localStorage.setItem('cleandish_scheme', key); // <-- Сохраняем выбор
-
+            localStorage.setItem('cleandish_scheme', key);
             this.refreshModeButtons();
         });
     }
@@ -660,12 +775,11 @@ class CleanDishApp {
             resourceSeconds: trueSecondsLeft,
             effectiveHours: Math.floor(trueSecondsLeft / 3600),
             resourcePercent: (trueSecondsLeft / totalResource) * 100,
-            streak: this.storage.getStreak() // Реальный стрик
+            streak: this.storage.getStreak()
         });
     }
 }
 
-// Start the App
 document.addEventListener('DOMContentLoaded', () => {
     const app = new CleanDishApp();
 });
