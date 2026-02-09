@@ -36,17 +36,20 @@
                         <div class="timer-label" data-bind="timerStatus">Готов</div>
                     </div>
 
-                    <div class="timeline-visual" id="timeline-visual">
-                    </div>
+                    <div class="timeline-visual" id="timeline-visual"></div>
                 </div>
 
                 <div class="timer-controls">
-                    <div class="control-options">
+                    <div class="controls-top-row">
                         <label class="toggle-switch">
                             <input type="checkbox" id="check-autostart">
                             <span class="slider"></span>
                             <span class="toggle-label">Авто-переход</span>
                         </label>
+
+                        <button id="btn-smart-start" class="btn-smart" title="Найти красивое время для старта">
+                            🧠 Smart Start
+                        </button>
                     </div>
 
                     <div class="buttons-row">
@@ -127,24 +130,18 @@
 
     <div id="modal-entry" class="modal-overlay hidden">
         <div class="modal-card">
-            <h3 class="modal-title">Ручной ввод данных</h3>
-            <p class="modal-subtitle">Синхронизация с Obsidian</p>
-
+            <h3 class="modal-title">Ручной ввод</h3>
             <div class="form-group">
                 <label>Дата</label>
                 <input type="date" id="input-date" class="input-dark">
             </div>
-
             <div class="form-group">
                 <label>Минут фокуса</label>
-                <input type="number" id="input-minutes" class="input-dark" placeholder="Например: 240">
+                <input type="number" id="input-minutes" class="input-dark">
             </div>
-
             <div style="margin-top: 20px; border-top: 1px solid #30363d; padding-top: 20px;">
-                <button id="btn-download-backup" class="btn-text" style="font-size: 0.8rem;">📥 Скачать резервную
-                    копию</button>
+                <button id="btn-download-backup" class="btn-text">📥 Бэкап</button>
             </div>
-
             <div class="modal-actions">
                 <button id="btn-cancel-entry" class="btn-control btn-secondary">Отмена</button>
                 <button id="btn-save-entry" class="btn-control btn-main">Сохранить</button>
