@@ -1,6 +1,4 @@
-@charset "UTF-8";
 /* --- 1. VARIABLES & THEME --- */
-/* (Используем переменные CSS для удобства, если не используем SCSS компилятор в рантайме) */
 :root {
   --c-bg: #0d1117;
   --c-card: #161b22;
@@ -12,18 +10,29 @@
   --c-red: #f85149;
   --c-blue: #1f6feb;
   --c-purple: #a371f7;
+  --font-main: "Inter", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+  --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.2);
+  --shadow-glow-green: 0 0 15px rgba(46, 160, 67, 0.3);
+  --shadow-glow-purple: 0 0 20px rgba(163, 113, 247, 0.15);
 }
 
 /* --- 2. GLOBAL RESET & LAYOUT --- */
 body {
   background-color: var(--c-bg);
   color: var(--c-text-main);
-  font-family: "Inter", sans-serif;
+  font-family: var(--font-main);
   margin: 0;
   padding: 40px;
   display: flex;
   justify-content: center;
   min-height: 100vh;
+  box-sizing: border-box;
+}
+
+button,
+input {
+  font-family: inherit;
 }
 
 .dashboard-wrapper {
@@ -33,12 +42,26 @@ body {
   max-width: 1200px;
 }
 
+@media (max-width: 900px) {
+  .dashboard-wrapper {
+    flex-direction: column;
+  }
+  .sidebar-panel {
+    width: 100%;
+  }
+}
 .main-panel {
   flex: 1;
 }
 
 .sidebar-panel {
   width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  flex-shrink: 0;
+}
+.sidebar-panel .dish-timer__stats {
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -53,7 +76,7 @@ body {
   display: flex;
   justify-content: space-between;
   margin-bottom: 10px;
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-weight: 700;
 }
 
@@ -66,13 +89,15 @@ body {
   background: #21262d;
   border-radius: 6px;
   overflow: hidden;
+  position: relative;
 }
 
 .progress-fill {
   height: 100%;
   background: var(--c-green);
   width: 0%;
-  transition: width 1s ease, background 0.5s ease;
+  transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.3s;
+  will-change: width;
 }
 
 /* --- 4. TIMER ENGINE --- */
@@ -83,14 +108,13 @@ body {
   padding: 30px;
   margin-bottom: 40px;
   text-align: center;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
-  transition: border-color 0.3s;
+  box-shadow: var(--shadow-card);
+  transition: border-color 0.3s, box-shadow 0.3s;
 }
 
-/* Эффект пульсации при ожидании Smart Start */
 .timer-workspace.smart-waiting {
   border-color: var(--c-purple);
-  box-shadow: 0 0 20px rgba(163, 113, 247, 0.15);
+  box-shadow: var(--shadow-glow-purple);
 }
 
 .timer-modes {
@@ -110,9 +134,9 @@ body {
   padding: 6px 12px;
   border-radius: 6px;
   cursor: pointer;
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 0.85rem;
-  transition: all 0.2s;
+  transition: all 0.2s ease;
 }
 
 .mode-btn:hover {
@@ -127,16 +151,16 @@ body {
 }
 
 .time-value {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 6rem;
   font-weight: 700;
   line-height: 1;
   color: #fff;
   text-shadow: 0 0 20px rgba(255, 255, 255, 0.05);
   margin-bottom: 10px;
+  font-variant-numeric: tabular-nums;
 }
 
-/* Цвет времени при Smart Wait */
 .smart-waiting .time-value {
   color: var(--c-purple);
   text-shadow: 0 0 20px rgba(163, 113, 247, 0.3);
@@ -150,7 +174,7 @@ body {
   margin-bottom: 20px;
 }
 
-/* --- CONTROLS LAYOUT (NEW) --- */
+/* --- CONTROLS --- */
 .timer-controls {
   display: flex;
   flex-direction: column;
@@ -171,7 +195,6 @@ body {
   gap: 20px;
 }
 
-/* --- BUTTONS --- */
 .btn-control {
   border: none;
   padding: 12px 32px;
@@ -179,17 +202,17 @@ body {
   font-weight: 700;
   cursor: pointer;
   font-size: 1rem;
-  transition: transform 0.1s;
+  transition: transform 0.1s, background-color 0.2s;
 }
 
 .btn-control:active {
-  transform: scale(0.95);
+  transform: scale(0.98);
 }
 
 .btn-main {
   background: var(--c-green);
   color: #fff;
-  box-shadow: 0 0 15px rgba(46, 160, 67, 0.3);
+  box-shadow: var(--shadow-glow-green);
 }
 
 .btn-main:hover {
@@ -216,18 +239,16 @@ body {
   background: transparent;
   border: 1px solid var(--c-border);
   color: var(--c-text-muted);
-  padding: 6px 14px;
+  padding: 0 14px;
   border-radius: 20px;
-  /* Pill shape */
   cursor: pointer;
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 0.75rem;
   transition: all 0.2s;
   display: flex;
   align-items: center;
   gap: 6px;
   height: 32px;
-  /* Фикс высоты под слайдер */
 }
 
 .btn-smart:hover {
@@ -243,7 +264,7 @@ body {
   box-shadow: 0 0 10px rgba(163, 113, 247, 0.4);
 }
 
-/* --- TOGGLE SWITCH (FIXED) --- */
+/* --- TOGGLE SWITCH --- */
 .toggle-switch {
   position: relative;
   display: inline-flex;
@@ -272,7 +293,6 @@ body {
   transition: 0.3s;
   border: 1px solid var(--c-border);
   box-sizing: border-box;
-  /* Важно! */
 }
 
 .toggle-switch .slider:before {
@@ -282,7 +302,6 @@ body {
   width: 14px;
   left: 2px;
   bottom: 2px;
-  /* Центровка: (20-14-2)/2 = 2px */
   background-color: white;
   border-radius: 50%;
   transition: 0.3s;
@@ -293,9 +312,6 @@ body {
   border-color: var(--c-green);
 }
 
-/* Математика: 36px (ширина) - 14px (кружок) - 2px (left) - 2px (отступ справа) = 18px */
-/* Но так как border-box, 2px border сжирает место. */
-/* Проще: translateX(16px) */
 .toggle-switch input:checked + .slider:before {
   transform: translateX(16px);
 }
@@ -303,7 +319,7 @@ body {
 .toggle-switch .toggle-label {
   color: var(--c-text-muted);
   font-size: 0.85rem;
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   transition: color 0.3s;
 }
 
@@ -327,7 +343,7 @@ body {
   align-items: center;
   position: relative;
   opacity: 0.3;
-  transition: all 0.3s ease;
+  transition: opacity 0.3s ease, transform 0.3s ease;
   cursor: default;
 }
 
@@ -359,7 +375,7 @@ body {
 }
 
 .step-label {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 0.65rem;
   color: var(--c-text-muted);
   white-space: nowrap;
@@ -371,7 +387,6 @@ body {
 }
 
 /* --- 6. HEATMAP & STATS --- */
-/* (Оставляем стандартные стили для хитмапа и карточек) */
 .heatmap-container {
   background: var(--c-card);
   border: 1px solid var(--c-border);
@@ -487,7 +502,7 @@ body {
   padding: 20px;
   border-radius: 12px;
   text-align: center;
-  transition: transform 0.2s;
+  transition: transform 0.2s, border-color 0.2s;
 }
 
 .stat-card:hover {
@@ -497,7 +512,7 @@ body {
 
 .stat-card__value {
   display: block;
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 1.8rem;
   font-weight: 700;
   color: #fff;
@@ -550,9 +565,10 @@ body {
 
 .streak-count {
   font-weight: 700;
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
 }
 
+/* --- TOOLTIP & MODAL --- */
 .custom-tooltip {
   position: fixed;
   background: rgba(0, 0, 0, 0.9);
@@ -564,9 +580,9 @@ body {
   display: none;
   z-index: 1000;
   border: 1px solid var(--c-border);
+  white-space: nowrap;
 }
 
-/* --- MODAL --- */
 .hidden {
   display: none !important;
 }
@@ -583,7 +599,7 @@ body {
   border: none;
   color: var(--c-text-muted);
   cursor: pointer;
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 0.8rem;
 }
 
@@ -599,8 +615,8 @@ body {
   width: 100%;
   height: 100%;
   background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(5px);
   -webkit-backdrop-filter: blur(5px);
-          backdrop-filter: blur(5px);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -621,12 +637,6 @@ body {
   color: #fff;
 }
 
-.modal-subtitle {
-  margin: 0 0 20px 0;
-  color: var(--c-text-muted);
-  font-size: 0.8rem;
-}
-
 .form-group {
   margin-bottom: 20px;
 }
@@ -645,7 +655,7 @@ body {
   color: #fff;
   padding: 10px;
   border-radius: 6px;
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   box-sizing: border-box;
 }
 
